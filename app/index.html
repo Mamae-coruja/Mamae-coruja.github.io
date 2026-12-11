@@ -30,15 +30,15 @@ const CONFIG = {
 APP: 'Mamãe Coruja',
 SLOGAN: 'O app da mãe de primeira viagem',
 DESCRICAO: 'Amamentação, sono, choro, vacinas, consultas e você: o app completo da mãe de primeira viagem.',
-VERSAO: '3.1.1',
+VERSAO: '3.2.0',
 LINK_VENDAS: 'https://mamae-coruja.github.io/',
-ASSINATURA: {
-preco: 'R$ 27 por mês',
-link: 'https://checkout.b4you.com.br/mzcC3j6aDl',          // renovar / reativar
-linkAnual: 'https://checkout.b4you.com.br/SmOv4sYzPA',           // opcional: troca para o plano anual
-precoAnual: 'R$ 197 por ano',
+LINK_COMPLETO: 'https://checkout.b4you.com.br/FR5bEA7qlL',   // plano Completo R$ 19,90 (para quem tem o Básico)
+ASSINATURA: {   // venda atual: pagamento único (acesso vitalício). Assinantes antigos continuam até o fim do período pago.
+preco: 'a partir de R$ 9,90, pagamento único',
+link: 'https://checkout.b4you.com.br/FR5bEA7qlL',   // oferta única R$ 19,90 (acesso vitalício)
+linkVitalicio: 'https://checkout.b4you.com.br/FR5bEA7qlL',
 carenciaDias: 3,                                   // dias de tolerância depois do vencimento
-cancelar: 'Para cancelar, responda o e-mail "Seus dados de acesso". Você continua com acesso até o fim do período pago.',
+cancelar: 'Assinatura antiga: para cancelar, responda o e-mail "Seus dados de acesso". Você continua com acesso até o fim do período pago.',
 },
 ACESSO: { modo: 'login', codigos: [] },   // login com o e-mail da compra (a B4you avisa o app pelo webhook)
 PREMIUM: {
@@ -1139,11 +1139,12 @@ function humorBaixo() {
 let baixos = 0; for (let i = 0; i < 5; i++) { const h = S.humor[addDays(dkey(), -i)]; if (h && h <= 2) baixos++; }
 return baixos >= 3;
 }
+function ehBasico() { return !!(S.acesso && S.acesso.plano === 'basico'); }   // plano Básico: sem extras nem módulos
 function temPremium(id) {
-if ((CONFIG.PREMIUM[id] || {}).incluso) return true;   // incluída na assinatura
+if ((CONFIG.PREMIUM[id] || {}).incluso && !ehBasico()) return true;   // incluída no plano (Completo e assinantes antigos)
 if (S.premium.includes(id) || S.premium.includes('tudo')) return true;
 const m = (typeof MODULOS !== 'undefined') && MODULOS.find(x => x.id === id);
-return !!(m && (m.incluso || (m.pacote && S.premium.includes(m.pacote))));
+return !!(m && ((m.incluso && !ehBasico()) || (m.pacote && S.premium.includes(m.pacote))));
 }
 function liberar(id) {
 const add = x => { if (!S.premium.includes(x)) S.premium.push(x); };
@@ -1770,7 +1771,7 @@ return ['Fase', h];
 }
 function sModulo(id) {
 const m = MODULOS.find(x => x.id === id); if (!m) return ['', ''];
-if (!temPremium(id)) return sOferta(m.pacote || id, m);
+if (!temPremium(id)) return (ehBasico() && CONFIG.LINK_COMPLETO) ? sCompleto(m.nome) : sOferta(m.pacote || id, m);
 const feitas = m.aulas.filter((_, i) => S.aulas[id + '-' + i]).length;
 return [m.nome, `<span class="tag sal">Liberado</span><h1 class="mt">${esc(m.nome)}</h1><p class="mut">${esc(m.d)}</p><div class="card"><div class="row sb"><b>${feitas} de ${m.aulas.length} aulas</b></div><div class="bar mt"><i style="width:${feitas / m.aulas.length * 100}%"></i></div></div><div class="card">${m.aulas.map((a, i) => `<div class="li" data-a="aula" data-v="${id}:${i}"><span class="ico ${S.aulas[id + '-' + i] ? 'sal' : 'are'}" style="font-weight:800">${S.aulas[id + '-' + i] ? ic('check', 's') : i + 1}</span><div class="grow"><div class="t">${esc(a.t)}</div></div>${ic('right', 'chev')}</div>`).join('')}</div>`];
 }
@@ -1792,6 +1793,9 @@ h += `<div class="card c">${p.de ? `<div class="mut sm" style="text-decoration:l
 h += modoAcesso() === 'login' ? `<button class="btn ghost" data-a="refreshAcesso">Já comprei: atualizar meu acesso</button>`
 : `<div class="card"><b>Já comprei</b><p class="sm mut" style="margin:4px 0 10px">Digite o código que você recebeu.</p><div class="row"><input class="inp grow" id="pcode" autocomplete="off" autocapitalize="characters" placeholder="Código"><button class="btn sm" style="width:auto" data-a="premCode" data-v="${id}">Liberar</button></div></div>`;
 return [o.nome, h];
+}
+function sCompleto(nome) {
+return [nome, `<span class="tag gold">${ic('star', 's')} Plano Completo</span><h1 class="mt">${esc(nome)}</h1><p class="mut" style="font-size:17px">Este conteúdo faz parte do plano Completo, junto com o Plano de Sono Personalizado, a Coruja de Plantão, a Voz da Mamãe, o Mesversário, a Rotina Impressa e os módulos de sono e alimentação.</p><a class="btn" href="${esc(CONFIG.LINK_COMPLETO)}" target="_blank" rel="noopener">Quero o Completo</a>${modoAcesso() === 'login' ? `<button class="btn ghost mt" data-a="refreshAcesso">Já comprei: atualizar meu acesso</button>` : ''}`];
 }
 function sMae() {
 const fr = FRASES[daysBetween('2024-01-01', new Date()) % FRASES.length];
@@ -2087,7 +2091,7 @@ const d = await FB.db.collection('compradoras').doc(email).get();
 if (d.exists) {
 const x = d.data() || {}, st = String(x.assinatura || 'ativa').toLowerCase(), ate = x.validade || null;
 const ok = st === 'ativa' || (ate && ate >= dkey());
-S.acesso = { ok, via: 'login', email, ate: st === 'ativa' ? (ate || null) : ate, status: st, verificado: Date.now() };
+S.acesso = { ok, via: 'login', email, ate: st === 'ativa' ? (ate || null) : ate, status: st, plano: String(x.plano || ''), verificado: Date.now() };
 if (!ok) fbMsg = 'Sua assinatura não está ativa. Renove para continuar usando.';
 (x.premium || []).forEach(liberar);
 }
@@ -2155,7 +2159,7 @@ function vGate() {
 const m = modoAcesso();
 let h = `<div class="onb"><div class="hero"><div class="logo">${logoSVG()}</div><h1>${esc(CONFIG.APP)}</h1><p class="mut" style="margin-top:6px">${esc(CONFIG.SLOGAN)}</p></div><div class="body mt2">`;
 const A = CONFIG.ASSINATURA, venceu = (S.acesso && S.acesso.ok && acessoVencido()) || (S.acesso && S.acesso.status && S.acesso.ok === false);
-if (venceu && A) h += `<div class="card warn"><b>Sua assinatura precisa ser renovada</b><p class="sm" style="margin:6px 0 10px">Seus dados continuam salvos neste celular. Renove e volte de onde parou.</p><a class="btn" href="${esc(A.link)}" target="_blank" rel="noopener">Renovar por ${esc(A.preco)}</a></div>`;
+if (venceu && A) h += `<div class="card warn"><b>Seu acesso terminou</b><p class="sm" style="margin:6px 0 10px">Seus dados continuam salvos. Garanta o acesso vitalício, sem mensalidade, e volte de onde parou.</p><a class="btn" href="${esc(A.link)}" target="_blank" rel="noopener">Acesso vitalício por ${esc(A.preco)}</a></div>`;
 if (IN_APP_BROWSER) h += `<div class="strip">${ic('alert')}<div class="grow"><b>Abra no navegador.</b> Aqui seus dados podem ser apagados.</div><button class="btn sm" style="width:auto" data-a="copyLink">Copiar link</button></div>`;
 if (m === 'login') {
 if (fbUser && fbMsg) h += `<div class="card warn"><b>Acesso não encontrado</b><p class="sm" style="margin:6px 0 10px">${esc(fbMsg)}</p><button class="btn ghost sm" data-a="logout">Entrar com outro e-mail</button></div>`;
@@ -2188,8 +2192,9 @@ if (fbOn()) {
 h += fbUser ? `<div class="row">${ic('check')}<div class="grow"><b>Conectada</b><div class="sm mut">${esc(fbUser.email || '')} · dados salvos na nuvem</div></div></div>${S.acesso && S.acesso.status === 'teste' ? '<p class="xs mut mt">Acesso de demonstração: seus dados ficam só neste celular.</p>' : `<div class="fld mt"><label for="novaSenha">Trocar senha</label><div class="pw"><input class="inp" id="novaSenha" type="password" autocomplete="new-password" placeholder="nova senha, mínimo 6 caracteres"><button type="button" class="olho" data-a="verSenha" data-v="novaSenha" aria-label="Mostrar senha">${ic('olho')}</button></div></div><button class="btn sm" data-a="trocarSenha">Salvar nova senha</button>`}<button class="btn ghost sm mt" data-a="logout">${ic('out', 's')} Sair da conta</button>`
 : `<p class="sm" style="margin:0 0 10px">Entre para salvar seus dados na nuvem e usar em outro celular.</p><button class="btn sm" data-a="loginSheet">Entrar ou criar senha</button>`;
 } else h += `<p class="sm" style="margin:0">Seus dados ficam salvos neste celular. Para trocar de aparelho, use o código de backup abaixo.</p>`;
-const AS = CONFIG.ASSINATURA;
-if (AS) h += `<div class="li"><span class="ico">${ic('star')}</span><div class="grow"><div class="t">Assinatura ${S.acesso && S.acesso.ate ? 'válida até ' + fmtD(S.acesso.ate) : 'ativa'}</div><div class="d">${esc(AS.preco)}${AS.linkAnual ? ' · economize no plano anual' : ''}</div></div></div>${AS.linkAnual ? `<a class="btn ghost sm" href="${esc(AS.linkAnual)}" target="_blank" rel="noopener">Trocar para o plano anual (${esc(AS.precoAnual || '')})</a>` : ''}${AS.cancelar ? `<p class="xs mut mt">${esc(AS.cancelar)}</p>` : ''}`;
+const AS = (S.acesso && S.acesso.ate && S.acesso.ate >= '2090') ? null : CONFIG.ASSINATURA;   // acesso vitalício: sem dados de assinatura
+if (!AS && S.acesso && S.acesso.ate && S.acesso.ate >= '2090') h += `<div class="li"><span class="ico">${ic('star')}</span><div class="grow"><div class="t">Acesso vitalício${S.acesso.plano === 'basico' ? ' · Básico' : S.acesso.plano === 'completo' ? ' · Completo' : ''}</div><div class="d">Pagamento único, sem mensalidade</div></div></div>`;
+if (AS) h += `<div class="li"><span class="ico">${ic('star')}</span><div class="grow"><div class="t">Acesso ${S.acesso && S.acesso.ate ? 'válido até ' + fmtD(S.acesso.ate) : 'ativo'}</div><div class="d">Troque pelo acesso vitalício: ${esc(AS.preco)}</div></div></div>${AS.linkVitalicio ? `<a class="btn ghost sm" href="${esc(AS.linkVitalicio)}" target="_blank" rel="noopener">Quero o acesso vitalício</a>` : ''}${AS.cancelar ? `<p class="xs mut mt">${esc(AS.cancelar)}</p>` : ''}`;
 h += `<div class="row mt"><span class="xs mut">Acesso: ${temAcesso() ? 'ativo' : '—'}${S.premium.length ? ' · extras: ' + (S.premium.includes('tudo') ? 'todos' : S.premium.map(id => (OFERTAS[id] || MODULOS.find(m => m.id === id) || {}).nome).filter(Boolean).join(', ')) : ''}</span></div></div>`;
 h += `<div class="sec"><h3>Backup</h3></div><div class="card"><p class="sm" style="margin:0 0 10px">Guarde este código para recuperar tudo em outro celular ou depois de instalar o app.</p><div class="grid2"><button class="btn sm" data-a="copyBackup">${ic('copy', 's')} Copiar meu código</button><button class="btn ghost sm" data-a="restaurar">Restaurar dados</button></div></div>`;
 h += `<div class="sec"><h3>Ajuda</h3></div><div class="card">
