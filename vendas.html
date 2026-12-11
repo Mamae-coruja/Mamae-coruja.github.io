@@ -403,8 +403,8 @@ details p{margin:12px 0 0;color:var(--mut)}
 .sol .box h3{margin-bottom:6px}
 .sol .box p{margin:0;color:var(--mut)}
 .mec{background:var(--noite);color:#fff;border-radius:32px;padding:clamp(28px,5vw,50px);position:relative;overflow:hidden}
-.mec .stars{opacity:.45}
-.mec>*{position:relative}
+.mec .stars{position:absolute;inset:0;width:100%;height:100%;opacity:.45;pointer-events:none}
+.mec>*:not(.stars){position:relative}
 .mec h2{color:#fff}
 .mec .lead{color:#C9D1E8;margin-top:14px}
 .passos3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:28px}
