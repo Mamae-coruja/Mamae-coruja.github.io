@@ -30,7 +30,7 @@ const CONFIG = {
 APP: 'Mamãe Coruja',
 SLOGAN: 'O app da mãe de primeira viagem',
 DESCRICAO: 'Amamentação, sono, choro, vacinas, consultas e você: o app completo da mãe de primeira viagem.',
-VERSAO: '3.3.0',
+VERSAO: '3.3.1',
 LINK_VENDAS: 'https://mamae-coruja.github.io/',
 LINK_COMPLETO: 'https://checkout.b4you.com.br/FR5bEA7qlL',   // plano Completo R$ 19,90 (para quem tem o Básico)
 ASSINATURA: {   // venda atual: pagamento único (acesso vitalício). Assinantes antigos continuam até o fim do período pago.
@@ -1308,7 +1308,7 @@ function humorBaixo() {
 let baixos = 0; for (let i = 0; i < 5; i++) { const h = S.humor[addDays(dkey(), -i)]; if (h && h <= 2) baixos++; }
 return baixos >= 3;
 }
-function ehBasico() { return !!(S.acesso && S.acesso.plano === 'basico'); }   // plano Básico: sem extras nem módulos
+function ehBasico() { return false; }   // por enquanto o Básico recebe a mesma entrega do Completo (para separar de novo: return !!(S.acesso && S.acesso.plano === 'basico');)
 function temPremium(id) {
 if ((CONFIG.PREMIUM[id] || {}).incluso && !ehBasico()) return true;   // incluída no plano (Completo e assinantes antigos)
 if (S.premium.includes(id)) return true;
